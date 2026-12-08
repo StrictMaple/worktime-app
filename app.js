@@ -5,16 +5,42 @@ let selectedDay=localDate(new Date());
 function localDate(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
 const now=()=>new Date().toISOString();
 const dateKey=d=>localDate(new Date(d));
-const time=d=>new Date(d).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});
+const time=d=>{const x=new Date(d);return `${x.getHours()}:${String(x.getMinutes()).padStart(2,'0')}`};
 const fmt=ms=>{let s=Math.max(0,Math.floor(ms/1000));return [Math.floor(s/3600),Math.floor(s%3600/60),s%60].map(n=>String(n).padStart(2,'0')).join(':')};
 const save=()=>localStorage.setItem(KEY,JSON.stringify(data));
 function dayEvents(day){return data.events.filter(e=>dateKey(e.at)===day).slice().sort((a,b)=>a.at.localeCompare(b.at))}
 function intervals(day){const ev=dayEvents(day);let w=0,b=0,state='off',last=null;for(const e of ev){const t=new Date(e.at).getTime();if(last!==null){if(state==='work')w+=t-last;if(state==='break')b+=t-last}state=e.type;last=t}if(last!==null){if(state==='work')w+=Date.now()-last;if(state==='break')b+=Date.now()-last}return {w,b,state,ev}}
 function locked(day){return day<localDate(new Date())}
+
+function durationText(ms){const total=Math.floor(Math.max(0,ms)/60000),hours=Math.floor(total/60),minutes=total%60;return hours?`共 ${hours} 小時 ${minutes} 分鐘`:`共 ${minutes} 分鐘`}
+function recordSegments(day){
+  const ev=dayEvents(day),out=[];let state='off',start=null,startEvent=null;
+  for(const e of ev){
+    const at=new Date(e.at).getTime();
+    if((state==='work'||state==='break')&&start!==null)out.push({type:state,start,end:at,startEvent,endEvent:e});
+    state=e.type;
+    if(state==='work'||state==='break'){start=at;startEvent=e}else{start=null;startEvent=null}
+  }
+  if((state==='work'||state==='break')&&start!==null){
+    const end=day===localDate(new Date())?Date.now():new Date(day+'T23:59:59').getTime();
+    out.push({type:state,start,end,startEvent,endEvent:null});
+  }
+  return out;
+}
+function eventActions(e,label){
+  return e?`<span class="event-tools"><small>${label}</small><button data-edit="${e.id}">編輯</button><button data-del="${e.id}">刪除</button></span>`:'';
+}
+function segmentHtml(seg,editable=false,isLocked=false){
+  const ms=Math.max(0,seg.end-seg.start),over=seg.type==='work'&&ms>4*60*60*1000;
+  const label=seg.type==='work'?'上班':'休息';
+  const tools=editable?(isLocked?'<span class="muted">🔒 已鎖定</span>':eventActions(seg.startEvent,'開始')+eventActions(seg.endEvent,'結束')):'';
+  return `<div class="record ${over?'over-limit':''}"><div class="record-main"><strong>${label}</strong><span class="record-range">${time(seg.start)} - ${time(seg.end)}</span><span class="record-duration">${durationText(ms)}</span></div>${tools?`<div class="tools">${tools}</div>`:''}</div>`;
+}
+
 function add(type,label){data.events.push({id:crypto.randomUUID(),type,label,at:now()});save();render()}
 function renderCalendar(month){const [yy,mm]=month.split('-').map(Number),first=new Date(yy,mm-1,1),count=new Date(yy,mm,0).getDate(),offset=(first.getDay()+6)%7;let out=['一','二','三','四','五','六','日'].map(x=>`<div class="cal-head">${x}</div>`).join('');for(let i=0;i<offset;i++)out+='<div class="cal-day empty"></div>';for(let n=1;n<=count;n++){const d=`${yy}-${String(mm).padStart(2,'0')}-${String(n).padStart(2,'0')}`,v=intervals(d),has=v.ev.length>0;out+=`<button class="cal-day ${d===localDate(new Date())?'today':''} ${d===selectedDay?'selected':''}" data-day="${d}"><span>${n}</span><span class="dot">${has?'●':' '}</span><span class="mini">${has?fmt(v.w).slice(0,5):' '}</span>${locked(d)&&has?'<span class="lock">🔒</span>':''}</button>`}$('calendar').innerHTML=out}
-function render(){const today=localDate(new Date()),v=intervals(today);$('today').textContent=new Date().toLocaleDateString('zh-TW',{year:'numeric',month:'long',day:'numeric',weekday:'long'});$('workTotal').textContent=fmt(v.w);$('stateText').textContent=v.state==='work'?'上班中':v.state==='break'?'休息中':'尚未開始';$('status').textContent=$('stateText').textContent;$('status').className='pill '+(v.state==='work'?'work':v.state==='break'?'break':'');$('startWork').disabled=v.state!=='off';$('startBreak').disabled=v.state!=='work';$('endBreak').disabled=v.state!=='break';$('endWork').disabled=v.state==='off';$('count').textContent=v.ev.length+' 筆';$('records').innerHTML=v.ev.length?v.ev.slice().reverse().map(e=>`<div class="record"><div><strong>${e.label}</strong><br><time>${time(e.at)}</time></div></div>`).join(''):'<p class="empty">還沒有打卡紀錄</p>';const month=$('month').value||today.slice(0,7);if(!selectedDay.startsWith(month))selectedDay=today.startsWith(month)?today:month+'-01';renderCalendar(month);const sel=intervals(selectedDay),isLocked=locked(selectedDay);$('selectedDay').textContent=`${selectedDay} · ${isLocked?'🔒 已鎖定，無法修改或刪除':'今天可編輯'} · 上班 ${fmt(sel.w)} · 休息 ${fmt(sel.b)}`;$('history').innerHTML=sel.ev.length?sel.ev.map(e=>`<div class="record"><div><strong>${e.label}</strong><br><time>${time(e.at)}</time></div><div class="tools">${isLocked?'<span class="muted">🔒 已鎖定</span>':`<button data-edit="${e.id}">編輯</button><button data-del="${e.id}">刪除</button>`}</div></div>`).join(''):'<p class="empty">這一天沒有打卡紀錄</p>'}
-$('startWork').onclick=()=>add('work','開始上班');$('startBreak').onclick=()=>add('break','開始休息');$('endBreak').onclick=()=>add('work','結束休息');$('endWork').onclick=()=>add('off','下班打卡');
+function render(){const today=localDate(new Date()),v=intervals(today);$('today').textContent=new Date().toLocaleDateString('zh-TW',{year:'numeric',month:'long',day:'numeric',weekday:'long'});$('workTotal').textContent=fmt(v.w);$('stateText').textContent=v.state==='work'?'上班中':v.state==='break'?'休息中':'尚未開始';$('status').textContent=$('stateText').textContent;$('status').className='pill '+(v.state==='work'?'work':v.state==='break'?'break':'');$('startWork').disabled=v.state!=='off';$('startBreak').disabled=v.state==='off';$('endWork').disabled=v.state==='off';$('count').textContent=v.ev.length+' 筆';$('records').innerHTML=recordSegments(today).length?recordSegments(today).slice().reverse().map(s=>segmentHtml(s)).join(''):'<p class="empty">還沒有時間紀錄</p>';const month=$('month').value||today.slice(0,7);if(!selectedDay.startsWith(month))selectedDay=today.startsWith(month)?today:month+'-01';renderCalendar(month);const sel=intervals(selectedDay),isLocked=locked(selectedDay);$('selectedDay').textContent=`${selectedDay} · ${isLocked?'🔒 已鎖定，無法修改或刪除':'今天可編輯'} · 上班 ${fmt(sel.w)} · 休息 ${fmt(sel.b)}`;$('history').innerHTML=recordSegments(selectedDay).length?recordSegments(selectedDay).slice().reverse().map(s=>segmentHtml(s,true,isLocked)).join(''):'<p class="empty">這一天沒有時間紀錄</p>'}
+$('startWork').onclick=()=>add('work','上班');$('startBreak').onclick=()=>{const state=intervals(localDate(new Date())).state;add(state==='break'?'work':'break',state==='break'?'結束休息':'開始休息')};$('endWork').onclick=()=>add('off','下班');
 $('month').value=localDate(new Date()).slice(0,7);$('month').onchange=()=>{selectedDay=$('month').value+'-01';render()};
 $('calendar').onclick=e=>{const b=e.target.closest('[data-day]');if(b){selectedDay=b.dataset.day;render()}};
 $('history').onclick=e=>{const id=e.target.dataset.edit||e.target.dataset.del;if(!id)return;const item=data.events.find(x=>x.id===id);if(!item||locked(dateKey(item.at))){alert('這一天已經結束，紀錄已鎖定，無法修改或刪除。');return}if(e.target.dataset.del){if(confirm('確定刪除這筆紀錄？')){data.events=data.events.filter(x=>x.id!==id);save();render()}return}editId=id;$('editDate').value=new Date(item.at).toISOString().slice(0,16);$('editDialog').showModal()};
