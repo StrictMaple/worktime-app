@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="工時紀錄">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<title>工時紀錄</title>
+</head>
+<body>
+<main class="app">
+  <header><div class="brand"><div class="logo">◷</div><div><h1>工時紀錄</h1><p id="today"></p></div></div><span id="status" class="pill">尚未上班</span></header>
+  <section class="hero">
+    <div class="muted">今日累計上班時間</div><div class="big" id="workTotal">00:00:00</div>
+    <div class="stats"><div><span>累計休息</span><b id="breakTotal">00:00:00</b></div><div><span>目前狀態</span><b id="stateText">尚未開始</b></div></div>
+  </section>
+  <section class="actions">
+    <button class="start" id="startWork">▶ 開始上班</button>
+    <button class="pause" id="startBreak">☕ 開始休息</button>
+    <button class="resume" id="endBreak">↻ 結束休息</button>
+    <button class="stop" id="endWork">■ 下班打卡</button>
+  </section>
+  <section class="panel">
+    <div class="section-head"><h2>今日打卡紀錄</h2><span id="count" class="muted">0 筆</span></div>
+    <div id="records" class="records"><p class="empty">還沒有打卡紀錄</p></div>
+  </section>
+  <section class="panel">
+    <div class="section-head"><h2>月曆總覽</h2><input type="month" id="month"></div>
+    <div class="calendar-legend"><span>● 有紀錄</span><span>🔒 已鎖定日期</span></div>
+    <div id="calendar" class="calendar"></div>
+    <div id="selectedDay" class="selected-day">選擇日期查看每日工時</div>
+    <div id="summary" class="summary"></div>
+    <div class="section-head history-head"><h2>每日紀錄</h2><span class="muted">過去日期自動鎖定</span></div>
+    <div id="history" class="records"></div>
+  </section>
+  <footer>資料儲存在此 iPhone 的 Safari／主畫面 App 中。</footer>
+</main>
+<dialog id="editDialog">
+  <form method="dialog" id="editForm">
+    <h2>編輯打卡時間</h2><input type="datetime-local" id="editDate" required>
+    <div class="dialog-actions"><button value="cancel" class="secondary">取消</button><button id="saveEdit" value="save" class="start">儲存</button></div>
+  </form>
+</dialog>
+<script src="app.js"></script>
+</body></html>
