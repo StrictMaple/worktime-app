@@ -1,0 +1,21 @@
+name: WorkTimeApp
+options:
+  bundleIdPrefix: com.strictmaple
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  WorkTimeApp:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.strictmaple.worktime
+        PRODUCT_NAME: WorkTimeApp
+        INFOPLIST_KEY_CFBundleDisplayName: 工時紀錄
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO

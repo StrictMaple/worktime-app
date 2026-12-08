@@ -1,0 +1,74 @@
+name: Build native iOS IPA and publish Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - ".github/workflows/build-ios-release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate --spec project.yml
+
+      - name: Build unsigned iOS app
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project WorkTimeApp.xcodeproj \
+            -scheme WorkTimeApp \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY='' \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          APP_PATH="ios/build/Build/Products/Release-iphoneos/WorkTimeApp.app"
+          test -d "$APP_PATH"
+          mkdir -p ipa/Payload
+          cp -R "$APP_PATH" ipa/Payload/WorkTimeApp.app
+          (cd ipa && zip -qry "$GITHUB_WORKSPACE/WorkTimeApp-v1.0.$GITHUB_RUN_NUMBER-unsigned.ipa" Payload)
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WorkTimeApp-unsigned-IPA
+          path: WorkTimeApp-v1.0.*-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: 工時紀錄 iOS v1.0.${{ github.run_number }}
+          body: |
+            ## 工時紀錄 iOS 原生版
+
+            - SwiftUI 原生 iPhone App
+            - 月曆與每日工時統計
+            - 過去日期自動鎖定
+            - 本機保存資料
+
+            **安裝注意：** 此附件為未簽署 IPA。請用 AltStore／AltServer 與你自己的 Apple ID 重新簽署後安裝。免費 Apple 帳號簽署的 App 通常每 7 天需要重新簽署。
+          files: WorkTimeApp-v1.0.*-unsigned.ipa
+          make_latest: true
