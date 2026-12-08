@@ -125,9 +125,18 @@ struct HomeScreen: View {
             }
             let records = Array(store.entries(on: Date()).reversed())
             if records.isEmpty {
-                ContentUnavailableView("尚無打卡紀錄", systemImage: "calendar.badge.clock",
-                                       description: Text("開始上班後，紀錄會顯示在這裡。"))
-                    .frame(minHeight: 130)
+                VStack(spacing: 8) {
+                    Image(systemName: "calendar.badge.clock")
+                        .font(.largeTitle)
+                        .foregroundStyle(.secondary)
+                    Text("尚無打卡紀錄")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Text("開始上班後，紀錄會顯示在這裡。")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                }
+                .frame(maxWidth: .infinity, minHeight: 130)
             } else {
                 ForEach(records) { entry in
                     HStack {
