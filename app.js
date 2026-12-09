@@ -35,6 +35,16 @@ function atDayTime(day,value){
   const [hour,minute]=value.split(':').map(Number);
   return new Date(year,month-1,date,hour,minute,0,0);
 }
+function normalizeDayEvents(day){
+  const events=dayEvents(day),keep=new Set();
+  let state='off';
+  for(const event of events){
+    if(event.type===state)continue;
+    keep.add(event.id);
+    state=event.type;
+  }
+  data.events=data.events.filter(event=>dateKey(event.at)!==day||keep.has(event.id));
+}
 function segmentHtml(seg,editable=false){
   const ms=Math.max(0,seg.end-seg.start),over=seg.type==='work'&&ms>4*60*60*1000;
   const label=seg.type==='work'?'上班':'休息';
@@ -57,8 +67,9 @@ $('history').onclick=e=>{
   if(!segment)return;
   if(deleteButton){
     const label=segment.type==='work'?'上班':'休息';
-    if(confirm(`確定刪除這段${label}紀錄？\n移除後，前一個狀態會延續到下一次狀態轉換。`)){
+    if(confirm(`確定刪除這段${label}紀錄？\n刪除後會自動合併因此連續的相同狀態紀錄。`)){
       data.events=data.events.filter(x=>x.id!==id);
+      normalizeDayEvents(selectedDay);
       save();render();
     }
     return;
