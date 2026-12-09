@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id);
 const KEY='worktime-v1';
-let data=JSON.parse(localStorage.getItem(KEY)||'{"events":[]}'),editId=null;
+let data=JSON.parse(localStorage.getItem(KEY)||'{"events":[]}'),editSegmentStartId=null;
 let selectedDay=localDate(new Date());
 function localDate(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
 const now=()=>new Date().toISOString();
@@ -26,14 +26,20 @@ function recordSegments(day){
   }
   return out;
 }
-function eventActions(e,label){
-  return e?`<span class="event-tools"><small>${label}</small><button data-edit="${e.id}">編輯</button><button data-del="${e.id}">刪除</button></span>`:'';
+function inputTime(ms){
+  const d=new Date(ms);
+  return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
+function atDayTime(day,value){
+  const [year,month,date]=day.split('-').map(Number);
+  const [hour,minute]=value.split(':').map(Number);
+  return new Date(year,month-1,date,hour,minute,0,0);
 }
 function segmentHtml(seg,editable=false){
   const ms=Math.max(0,seg.end-seg.start),over=seg.type==='work'&&ms>4*60*60*1000;
   const label=seg.type==='work'?'上班':'休息';
-  const tools=editable?eventActions(seg.startEvent,'開始')+eventActions(seg.endEvent,'結束'):'';
-  return `<div class="record ${over?'over-limit':''}"><div class="record-main"><strong>${label}</strong><span class="record-range">${time(seg.start)} - ${time(seg.end)}</span><span class="record-duration">${durationText(ms)}</span></div>${tools?`<div class="tools">${tools}</div>`:''}</div>`;
+  const tools=editable?`<div class="tools"><button data-edit-segment="${seg.startEvent.id}">編輯</button><button data-del-segment="${seg.startEvent.id}">刪除</button></div>`:'';
+  return `<div class="record ${over?'over-limit':''}"><div class="record-main"><strong>${label}</strong><span class="record-range">${time(seg.start)} - ${time(seg.end)}</span><span class="record-duration">${durationText(ms)}</span></div>${tools}</div>`;
 }
 
 function add(type,label){data.events.push({id:crypto.randomUUID(),type,label,at:now()});save();render()}
@@ -42,6 +48,60 @@ function render(){const today=localDate(new Date()),v=intervals(today);$('today'
 $('startWork').onclick=()=>add('work','上班');$('startBreak').onclick=()=>{const state=intervals(localDate(new Date())).state;add(state==='break'?'work':'break',state==='break'?'結束休息':'開始休息')};$('endWork').onclick=()=>add('off','下班');
 $('month').value=localDate(new Date()).slice(0,7);$('month').onchange=()=>{selectedDay=$('month').value+'-01';render()};
 $('calendar').onclick=e=>{const b=e.target.closest('[data-day]');if(b){selectedDay=b.dataset.day;render()}};
-$('history').onclick=e=>{const id=e.target.dataset.edit||e.target.dataset.del;if(!id)return;const item=data.events.find(x=>x.id===id);if(!item)return;if(e.target.dataset.del){if(confirm('確定刪除這筆紀錄？')){data.events=data.events.filter(x=>x.id!==id);save();render()}return}editId=id;const d=new Date(item.at);$('editDate').value=`${localDate(d)}T${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;$('editDialog').showModal()};
-$('editForm').onsubmit=e=>{if(e.submitter?.value==='cancel')return;e.preventDefault();const item=data.events.find(x=>x.id===editId);if(!item)return;const dt=new Date($('editDate').value);if(Number.isNaN(dt.getTime())){alert('請輸入有效的日期與時間。');return}item.at=dt.toISOString();selectedDay=localDate(dt);$('month').value=selectedDay.slice(0,7);save();$('editDialog').close();render()};
+$('history').onclick=e=>{
+  const editButton=e.target.closest('[data-edit-segment]');
+  const deleteButton=e.target.closest('[data-del-segment]');
+  if(!editButton&&!deleteButton)return;
+  const id=editButton?editButton.dataset.editSegment:deleteButton.dataset.delSegment;
+  const segment=recordSegments(selectedDay).find(s=>s.startEvent?.id===id);
+  if(!segment)return;
+  if(deleteButton){
+    const label=segment.type==='work'?'上班':'休息';
+    if(confirm(`確定刪除這段${label}紀錄？\n移除後，前一個狀態會延續到下一次狀態轉換。`)){
+      data.events=data.events.filter(x=>x.id!==id);
+      save();render();
+    }
+    return;
+  }
+  editSegmentStartId=id;
+  $('editStartTime').value=inputTime(segment.start);
+  $('editEndTime').value=inputTime(segment.end);
+  $('editNote').textContent=segment.endEvent
+    ?'可同時調整這段紀錄的開始與結束時間。'
+    :'這段紀錄目前仍在進行中；儲存後會依設定的結束時間新增結束紀錄。';
+  $('editDialog').showModal();
+};
+$('editForm').onsubmit=e=>{
+  if(e.submitter?.value==='cancel')return;
+  e.preventDefault();
+  const events=dayEvents(selectedDay);
+  const segment=recordSegments(selectedDay).find(s=>s.startEvent?.id===editSegmentStartId);
+  if(!segment){alert('找不到這段紀錄，請重新開啟編輯。');return;}
+  const startAt=atDayTime(selectedDay,$('editStartTime').value);
+  const endAt=atDayTime(selectedDay,$('editEndTime').value);
+  if(Number.isNaN(startAt.getTime())||Number.isNaN(endAt.getTime())){alert('請輸入有效的開始與結束時間。');return;}
+  if(startAt.getTime()>=endAt.getTime()){alert('結束時間必須晚於開始時間。');return;}
+  const dayStart=new Date(selectedDay+'T00:00:00').getTime();
+  const dayEnd=dayStart+24*60*60*1000;
+  const startIndex=events.findIndex(x=>x.id===segment.startEvent.id);
+  const endIndex=segment.endEvent?events.findIndex(x=>x.id===segment.endEvent.id):-1;
+  const previousEvent=startIndex>0?events[startIndex-1]:null;
+  const nextEvent=endIndex>=0&&endIndex<events.length-1?events[endIndex+1]:null;
+  if(previousEvent&&startAt.getTime()<=new Date(previousEvent.at).getTime()){alert('開始時間不能早於或等於前一筆紀錄。');return;}
+  if(endAt.getTime()>=dayEnd){alert('結束時間必須在當日 23:59 以前。');return;}
+  if(nextEvent&&endAt.getTime()>=new Date(nextEvent.at).getTime()){alert('結束時間不能晚於或等於下一筆紀錄。');return;}
+  if(selectedDay===localDate(new Date())&&endAt.getTime()>Date.now()){alert('今天的結束時間不能設定在未來。');return;}
+  segment.startEvent.at=startAt.toISOString();
+  if(segment.endEvent){
+    segment.endEvent.at=endAt.toISOString();
+  }else{
+    const endType=segment.type==='work'?'off':'work';
+    const endLabel=segment.type==='work'?'下班':'結束休息';
+    data.events.push({id:crypto.randomUUID(),type:endType,label:endLabel,at:endAt.toISOString()});
+  }
+  save();
+  $('editDialog').close();
+  editSegmentStartId=null;
+  render();
+};
 render();setInterval(render,1000);if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js'));

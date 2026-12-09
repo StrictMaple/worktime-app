@@ -20,3 +20,10 @@ header,.brand,.section-head,.stats,.dialog-actions{display:flex;align-items:cent
   .record.over-limit .record-duration,.record.over-limit time{color:#fecaca}
   .record.over-limit .tools button{background:#7f1d1d;color:#fee2e2}
 }
+
+.edit-fields{display:grid;gap:8px;margin:14px 0}
+.edit-fields label{font-size:13px;font-weight:650;color:var(--muted)}
+.edit-fields input{width:100%;padding:12px;margin:0;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;font:inherit}
+.edit-fields p{margin:4px 0 0;line-height:1.5}
+.record .tools{display:flex;gap:6px;flex-shrink:0}
+.record .tools button{min-width:52px}
