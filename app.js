@@ -81,12 +81,6 @@ $('history').onclick=e=>{
     ?'可同時調整這段紀錄的開始與結束時間。'
     :'這段紀錄目前仍在進行中；儲存後會依設定的結束時間新增結束紀錄。';
   $('editDialog').showModal();
-  // Prevent iOS Safari from auto-focusing the first time input and opening its picker.
-  const cancelButton=$('cancelEdit');
-  if(cancelButton){
-    try{cancelButton.focus({preventScroll:true});}
-    catch(error){cancelButton.focus();}
-  }
 };
 $('editForm').onsubmit=e=>{
   if(e.submitter?.value==='cancel')return;
