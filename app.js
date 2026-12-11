@@ -75,12 +75,32 @@ $('history').onclick=e=>{
     return;
   }
   editSegmentStartId=id;
+  showEditPreview(segment);
+  $('editDialog').showModal();
+};
+function showEditPreview(segment){
+  $('previewStart').textContent=time(segment.start);
+  $('previewEnd').textContent=time(segment.end);
   $('editStartTime').value=inputTime(segment.start);
   $('editEndTime').value=inputTime(segment.end);
   $('editNote').textContent=segment.endEvent
-    ?'可同時調整這段紀錄的開始與結束時間。'
-    :'這段紀錄目前仍在進行中；儲存後會依設定的結束時間新增結束紀錄。';
-  $('editDialog').showModal();
+    ?'確認這段紀錄的時間後，再按「修改時間」進入編輯。'
+    :'這段紀錄目前仍在進行中；修改後可設定結束時間。';
+  $('editPreview').hidden=false;
+  $('editFields').hidden=true;
+  $('editDialogTitle').textContent='檢視時間紀錄';
+}
+$('editModify').onclick=()=>{
+  const segment=recordSegments(selectedDay).find(s=>s.startEvent?.id===editSegmentStartId);
+  if(!segment)return;
+  $('editPreview').hidden=true;
+  $('editFields').hidden=false;
+  $('editDialogTitle').textContent='修改時間';
+};
+$('backToPreview').onclick=()=>{
+  const segment=recordSegments(selectedDay).find(s=>s.startEvent?.id===editSegmentStartId);
+  if(!segment)return;
+  showEditPreview(segment);
 };
 $('editForm').onsubmit=e=>{
   if(e.submitter?.value==='cancel')return;

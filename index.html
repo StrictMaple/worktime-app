@@ -40,15 +40,26 @@
 </main>
 <dialog id="editDialog">
   <form method="dialog" id="editForm">
-    <h2>編輯時間紀錄</h2>
-    <div class="edit-fields">
+    <h2 id="editDialogTitle">檢視時間紀錄</h2>
+    <section id="editPreview" class="edit-preview">
+      <div class="preview-time"><label>開始時間</label><strong id="previewStart"></strong></div>
+      <div class="preview-time"><label>結束時間</label><strong id="previewEnd"></strong></div>
+      <p class="muted" id="editNote"></p>
+      <div class="dialog-actions">
+        <button value="cancel" class="secondary">關閉</button>
+        <button type="button" id="editModify" class="start">修改時間</button>
+      </div>
+    </section>
+    <section id="editFields" class="edit-fields" hidden>
       <label for="editStartTime">開始時間</label>
       <input type="time" id="editStartTime" required>
       <label for="editEndTime">結束時間</label>
       <input type="time" id="editEndTime" required>
-      <p class="muted" id="editNote"></p>
-    </div>
-    <div class="dialog-actions"><button value="cancel" class="secondary">取消</button><button id="saveEdit" value="save" class="start">儲存</button></div>
+      <div class="dialog-actions">
+        <button type="button" id="backToPreview" class="secondary">返回</button>
+        <button id="saveEdit" type="submit" value="save" class="start">儲存</button>
+      </div>
+    </section>
   </form>
 </dialog>
 <script src="app.js"></script>

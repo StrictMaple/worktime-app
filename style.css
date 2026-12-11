@@ -27,3 +27,10 @@ header,.brand,.section-head,.stats,.dialog-actions{display:flex;align-items:cent
 .edit-fields p{margin:4px 0 0;line-height:1.5}
 .record .tools{display:flex;gap:6px;flex-shrink:0}
 .record .tools button{min-width:52px}
+
+.edit-preview{display:grid;gap:14px;margin:14px 0}
+.preview-time{display:flex;justify-content:space-between;align-items:center;padding:12px;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.preview-time label{font-size:13px;color:var(--muted)}
+.preview-time strong{font-size:19px;font-variant-numeric:tabular-nums}
+.edit-preview p{margin:0;line-height:1.5}
+[hidden]{display:none!important}

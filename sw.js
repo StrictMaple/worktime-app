@@ -1,4 +1,4 @@
-const CACHE = "worktime-cache-v11";
+const CACHE = "worktime-cache-v12";
 const FILES = [
   "./",
   "./index.html",
