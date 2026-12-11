@@ -1,4 +1,4 @@
-const CACHE = "worktime-cache-v14";
+const CACHE = "worktime-cache-v15";
 const FILES = [
   "./",
   "./index.html",
@@ -46,7 +46,8 @@ self.addEventListener("fetch", event => {
   event.respondWith(
     caches.open(CACHE).then(async cache => {
       const cached = await cache.match(event.request);
-      if (cached) return cached;
+      const refreshFromNetwork = ['script','style','manifest'].includes(event.request.destination);
+      if (!refreshFromNetwork && cached) return cached;
       try {
         const response = await fetch(event.request);
         if (response && response.ok) {

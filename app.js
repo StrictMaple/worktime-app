@@ -53,6 +53,21 @@ function segmentHtml(seg,editable=false){
   return `<div class="record ${over?'over-limit':''}" data-segment-id="${seg.startEvent.id}" ${active}><div class="record-main"><strong>${label}</strong><span class="record-range" data-live-range>${time(seg.start)} - ${time(seg.end)}</span><span class="record-duration" data-live-duration>${durationText(ms)}</span></div>${tools}</div>`;
 }
 
+function reloadStoredData(){
+  try{
+    const raw=localStorage.getItem(KEY);
+    if(!raw)return;
+    const saved=JSON.parse(raw);
+    if(saved&&Array.isArray(saved.events))data=saved;
+  }catch(error){
+    console.error('讀取工時紀錄失敗：',error);
+  }
+}
+function refreshPageData(){
+  reloadStoredData();
+  render();
+  updateLiveUI();
+}
 function updateLiveUI(){
   const today=localDate(new Date());
   const v=intervals(today);
@@ -139,4 +154,12 @@ $('editForm').onsubmit=e=>{
   editSegmentStartId=null;
   render();
 };
-render();updateLiveUI();setInterval(updateLiveUI,1000);if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js'));
+reloadStoredData();
+render();
+updateLiveUI();
+setInterval(updateLiveUI,1000);
+window.addEventListener('pageshow',refreshPageData);
+window.addEventListener('focus',refreshPageData);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPageData()});
+window.addEventListener('storage',event=>{if(event.key===KEY||event.key===null)refreshPageData()});
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js'));
