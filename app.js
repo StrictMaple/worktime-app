@@ -49,48 +49,9 @@ function segmentHtml(seg,editable=false){
   const ms=Math.max(0,seg.end-seg.start),over=seg.type==='work'&&ms>4*60*60*1000;
   const label=seg.type==='work'?'上班':'休息';
   const tools=editable?`<div class="tools"><button data-edit-segment="${seg.startEvent.id}">編輯</button><button data-del-segment="${seg.startEvent.id}">刪除</button></div>`:'';
-  const active=!seg.endEvent?'data-active-segment="true"':'';
-  return `<div class="record ${over?'over-limit':''}" data-segment-id="${seg.startEvent.id}" ${active}><div class="record-main"><strong>${label}</strong><span class="record-range" data-live-range>${time(seg.start)} - ${time(seg.end)}</span><span class="record-duration" data-live-duration>${durationText(ms)}</span></div>${tools}</div>`;
+  return `<div class="record ${over?'over-limit':''}"><div class="record-main"><strong>${label}</strong><span class="record-range">${time(seg.start)} - ${time(seg.end)}</span><span class="record-duration">${durationText(ms)}</span></div>${tools}</div>`;
 }
 
-function reloadStoredData(){
-  try{
-    const raw=localStorage.getItem(KEY);
-    if(!raw)return;
-    const saved=JSON.parse(raw);
-    if(saved&&Array.isArray(saved.events))data=saved;
-  }catch(error){
-    console.error('讀取工時紀錄失敗：',error);
-  }
-}
-function refreshPageData(){
-  reloadStoredData();
-  render();
-  updateLiveUI();
-}
-function updateLiveUI(){
-  const today=localDate(new Date());
-  const v=intervals(today);
-  $('workTotal').textContent=fmt(v.w);
-  $('stateText').textContent=v.state==='work'?'上班中':v.state==='break'?'休息中':'尚未開始';
-  $('status').textContent=$('stateText').textContent;
-  $('status').className='pill '+(v.state==='work'?'work':v.state==='break'?'break':'');
-  $('startWork').disabled=v.state==='work';
-  $('startBreak').disabled=v.state!=='work';
-  $('endWork').disabled=v.state==='off';
-
-  const active=recordSegments(today).find(segment=>!segment.endEvent);
-  if(!active)return;
-  const end=Date.now();
-  const elapsed=Math.max(0,end-active.start);
-  document.querySelectorAll('[data-segment-id]').forEach(row=>{
-    if(row.dataset.segmentId!==active.startEvent.id)return;
-    const range=row.querySelector('[data-live-range]');
-    const duration=row.querySelector('[data-live-duration]');
-    if(range)range.textContent=`${time(active.start)} - ${time(end)}`;
-    if(duration)duration.textContent=durationText(elapsed);
-  });
-}
 function add(type,label){data.events.push({id:crypto.randomUUID(),type,label,at:now()});save();render()}
 function renderCalendar(month){const [yy,mm]=month.split('-').map(Number),first=new Date(yy,mm-1,1),count=new Date(yy,mm,0).getDate(),offset=(first.getDay()+6)%7;let out=['一','二','三','四','五','六','日'].map(x=>`<div class="cal-head">${x}</div>`).join('');for(let i=0;i<offset;i++)out+='<div class="cal-day empty"></div>';for(let n=1;n<=count;n++){const d=`${yy}-${String(mm).padStart(2,'0')}-${String(n).padStart(2,'0')}`,v=intervals(d),has=v.ev.length>0;out+=`<button class="cal-day ${d===localDate(new Date())?'today':''} ${d===selectedDay?'selected':''}" data-day="${d}"><span>${n}</span><span class="dot">${has?'●':' '}</span><span class="mini">${has?fmt(v.w).slice(0,5):' '}</span></button>`}$('calendar').innerHTML=out}
 function render(){const today=localDate(new Date()),v=intervals(today);$('today').textContent=new Date().toLocaleDateString('zh-TW',{year:'numeric',month:'long',day:'numeric',weekday:'long'});$('workTotal').textContent=fmt(v.w);$('stateText').textContent=v.state==='work'?'上班中':v.state==='break'?'休息中':'尚未開始';$('status').textContent=$('stateText').textContent;$('status').className='pill '+(v.state==='work'?'work':v.state==='break'?'break':'');$('startWork').disabled=v.state==='work';$('startBreak').disabled=v.state!=='work';$('endWork').disabled=v.state==='off';$('count').textContent=recordSegments(today).length+' 段';$('records').innerHTML=recordSegments(today).length?recordSegments(today).slice().reverse().map(s=>segmentHtml(s)).join(''):'<p class="empty">還沒有時間紀錄</p>';const month=$('month').value||today.slice(0,7);if(!selectedDay.startsWith(month))selectedDay=today.startsWith(month)?today:month+'-01';renderCalendar(month);const sel=intervals(selectedDay);$('selectedDay').textContent=`${selectedDay} · 上班 ${fmt(sel.w)} · 休息 ${fmt(sel.b)}`;$('history').innerHTML=recordSegments(selectedDay).length?recordSegments(selectedDay).slice().reverse().map(s=>segmentHtml(s,true)).join(''):'<p class="empty">這一天沒有時間紀錄</p>'}
@@ -117,8 +78,8 @@ $('history').onclick=e=>{
   $('editStartTime').value=inputTime(segment.start);
   $('editEndTime').value=inputTime(segment.end);
   $('editNote').textContent=segment.endEvent
-    ?'可直接調整這段紀錄的開始與結束時間。'
-    :'這段紀錄仍在進行中；設定結束時間並儲存即可補上結束紀錄。';
+    ?'可同時調整這段紀錄的開始與結束時間。'
+    :'這段紀錄目前仍在進行中；儲存後會依設定的結束時間新增結束紀錄。';
   $('editDialog').showModal();
 };
 $('editForm').onsubmit=e=>{
@@ -154,12 +115,4 @@ $('editForm').onsubmit=e=>{
   editSegmentStartId=null;
   render();
 };
-reloadStoredData();
-render();
-updateLiveUI();
-setInterval(updateLiveUI,1000);
-window.addEventListener('pageshow',refreshPageData);
-window.addEventListener('focus',refreshPageData);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPageData()});
-window.addEventListener('storage',event=>{if(event.key===KEY||event.key===null)refreshPageData()});
-if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js'));
+render();setInterval(render,1000);if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js'));

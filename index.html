@@ -40,7 +40,7 @@
 </main>
 <dialog id="editDialog">
   <form method="dialog" id="editForm">
-    <h2>修改時間</h2>
+    <h2>編輯時間紀錄</h2>
     <div class="edit-fields">
       <label for="editStartTime">開始時間</label>
       <input type="time" id="editStartTime" required>
@@ -48,10 +48,7 @@
       <input type="time" id="editEndTime" required>
       <p class="muted" id="editNote"></p>
     </div>
-    <div class="dialog-actions">
-      <button value="cancel" class="secondary">取消</button>
-      <button id="saveEdit" type="submit" value="save" class="start">儲存</button>
-    </div>
+    <div class="dialog-actions"><button value="cancel" class="secondary">取消</button><button id="saveEdit" value="save" class="start">儲存</button></div>
   </form>
 </dialog>
 <script src="app.js"></script>
